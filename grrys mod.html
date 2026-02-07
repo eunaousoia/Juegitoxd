@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Nextbot Web Escape</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            background: #000;
+            color: white;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI DEL MENÚ */
+        #menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        input {
+            margin: 10px;
+            padding: 10px;
+            width: 300px;
+            background: #222;
+            border: 1px solid #444;
+            color: #0f0;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: #0f0;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+
+        button:hover {
+            background: #0a0;
+        }
+
+        h1 {
+            text-shadow: 2px 2px #f00;
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+
+        .instrucciones {
+            color: #aaa;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        /* HUD */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            background: transparent;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+        }
+
+        #dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: red;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+        }
+
+        #death-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            overflow: hidden;
+        }
+
+        #jumpscare-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            animation: jumpscare 0.5s ease-out;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        @keyframes jumpscare {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+
+            10% {
+                transform: scale(1.3) rotate(2deg);
+            }
+
+            20% {
+                transform: scale(1.2) rotate(-2deg);
+            }
+
+            30% {
+                transform: scale(1.25) rotate(1deg);
+            }
+
+            40% {
+                transform: scale(1.22) rotate(-1deg);
+            }
+
+            100% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        #death-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: bold;
+            color: red;
+            z-index: 21;
+            text-shadow: 0 0 20px black, 0 0 40px black;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translate(-50%, -50%) rotate(0deg);
+            }
+
+            25% {
+                transform: translate(-48%, -52%) rotate(-2deg);
+            }
+
+            75% {
+                transform: translate(-52%, -48%) rotate(2deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="menu">
+        <h1>NEXTBOT CHASE WEB</h1>
+        <p class="instrucciones">WASD: Moverse | SHIFT: Correr | ESPACIO: Saltar | CLIC: Disparar/Bloquear Mouse</p>
+
+        <div style="margin-bottom: 20px; text-align: center; width: 100%; max-width: 400px;">
+            <label style="font-size: 1.2rem; color: #0f0; display: block; margin-bottom: 5px;">SELECCIONA NIVEL:</label>
+            <select id="levelSelect"
+                style="padding: 10px; width: 100%; background: #222; color: #fff; border: 1px solid #0f0; font-family: inherit; font-size: 1rem; cursor: pointer;">
+                <!-- Las opciones se generarán con JavaScript -->
+                <option value="custom">-- PERSONALIZADO --</option>
+            </select>
+        </div>
+
+        <div id="custom-inputs"
+            style="display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 400px;">
+            <label style="align-self: flex-start;">URL Imagen Enemigo:</label>
+            <input type="text" id="imgUrl" placeholder="https://ejemplo.com/cara.png"
+                style="width: 100%; box-sizing: border-box;"
+                value="https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/A_Smile.svg/1200px-A_Smile.svg.png">
+
+            <label style="align-self: flex-start;">URL Audio MP3:</label>
+            <input type="text" id="audioUrl" placeholder="https://ejemplo.com/musica.mp3"
+                style="width: 100%; box-sizing: border-box;" value="">
+
+            <label style="align-self: flex-start;">URL Jumpscare Audio (Opcional):</label>
+            <input type="text" id="jumpscareUrl" placeholder="Si está vacío, usa el por defecto"
+                style="width: 100%; box-sizing: border-box;" value="">
+        </div>
+
+        <button id="startBtn">COMENZAR HUIDA</button>
+    </div>
+
+    <div id="death-screen" oncontextmenu="return false;" ondragstart="return false;" style="user-select: none;">
+        <img id="jumpscare-img" src="" alt="" draggable="false">
+        <div id="death-text">TE ATRAPÓ</div>
+    </div>
+
+    <div id="crosshair">
+        <div id="dot"></div>
+    </div>
+
+    <audio id="bgMusic" loop></audio>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // --- NIVELES PREDEFINIDOS (Edita aquí para añadir más) ---
+        const PREDEFINED_LEVELS = [
+            {
+                name: "El Acechador (Original)",
+                img: "https://image2url.com/r2/default/images/1770466955344-ba767b1d-7338-4870-8d00-c28b92542e88.png",
+                audio: "https://image2url.com/r2/default/audio/1770467009749-547f4d80-4b8c-4c3f-a7e6-ade1250189f9.mp3",
+                jumpscareAudio: "https://image2url.com/r2/default/audio/1770467741935-87669e80-c201-40b5-ba7f-c09b098debd0.mp3" // Dejar vacío para usar sonido por defecto
+            },
+            {
+                name: "Sonito Te Vigila",
+                img: "https://image2url.com/r2/default/images/1770481773190-7ac7e6e6-5b1b-4b18-b22a-b49adbfa7fd0.webp",
+                audio: "https://image2url.com/r2/default/audio/1770482452887-a1aba0d8-7947-414a-a37f-e579c9c6f17c.mp3",
+                jumpscareAudio: "https://image2url.com/r2/default/audio/1770482520185-5bdb7cc3-e2dc-4c49-91d1-8d95cec35d57.mp3"
+            },
+            {
+                name: "El Primas",
+                img: "https://image2url.com/r2/default/images/1770481974866-d2565e64-81f2-4a68-b5fa-5bfa1fa4f3ff.jpg",
+                audio: "https://image2url.com/r2/default/audio/1770482108895-d9bee5c1-c286-4944-872b-008f31202dc2.mp3",
+                jumpscareAudio: "https://image2url.com/r2/default/audio/1770482265095-66a23b41-7d79-4e5c-88ac-52f677cc889a.mp3"
+            },
+            // Copia y pega bloques como el de arriba para añadir más niveles
+        ];
+
+        // --- VARIABLES GLOBALES ---
+        let camera, scene, renderer, controls;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let canJump = false;
+        let jumpPressed = false;
+        let prevTime = performance.now();
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        let running = false;
+
+        // Audio Context para sonidos sintéticos
+        let audioContext;
+        try {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            console.log("Web Audio API no soportada");
+        }
+
+        // Elementos del juego
+        let enemy;
+        let gunGroup;
+        let isDead = false;
+        const enemySpeed = 12.0; // Velocidad del monstruo
+        let jumpscareAudioObj = null; // Objeto para precargar el audio
+
+        // Configuración inicial
+        const menu = document.getElementById('menu');
+        const startBtn = document.getElementById('startBtn');
+        const imgInput = document.getElementById('imgUrl');
+        const audioInput = document.getElementById('audioUrl');
+        const jumpscareInput = document.getElementById('jumpscareUrl');
+        const musicPlayer = document.getElementById('bgMusic');
+        const deathScreen = document.getElementById('death-screen');
+        const crosshair = document.getElementById('crosshair');
+        const levelSelect = document.getElementById('levelSelect');
+        const customInputsDiv = document.getElementById('custom-inputs');
+
+        // Inicializar selector de niveles
+        function initLevelSelector() {
+            PREDEFINED_LEVELS.forEach((level, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = level.name;
+                levelSelect.appendChild(option);
+            });
+
+            // Seleccionar el primer nivel por defecto
+            if (PREDEFINED_LEVELS.length > 0) {
+                levelSelect.value = 0;
+                applyLevel(0);
+                customInputsDiv.style.display = 'none';
+            }
+
+            levelSelect.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (val === 'custom') {
+                    customInputsDiv.style.display = 'flex';
+                    // Limpiar o dejar valores previos? Dejamos lo que estaba por si quiere editar
+                } else {
+                    customInputsDiv.style.display = 'none';
+                    applyLevel(parseInt(val));
+                }
+            });
+        }
+
+        function applyLevel(index) {
+            const level = PREDEFINED_LEVELS[index];
+            if (level) {
+                imgInput.value = level.img;
+                audioInput.value = level.audio;
+                jumpscareInput.value = level.jumpscareAudio || "";
+            }
+        }
+
+        initLevelSelector();
+
+        startBtn.addEventListener('click', startGame);
+
+        function startGame() {
+            const textureUrl = imgInput.value;
+            const audioUrl = audioInput.value;
+            const jumpscareUrl = jumpscareInput.value;
+
+            // Configurar música
+            if (audioUrl) {
+                musicPlayer.src = audioUrl;
+                musicPlayer.volume = 0.5;
+                musicPlayer.play().catch(e => console.log("Error de audio:", e));
+            }
+
+            // Precargar sonido de Jumpscare
+            if (jumpscareUrl && jumpscareUrl.trim() !== "") {
+                jumpscareAudioObj = new Audio(jumpscareUrl);
+                jumpscareAudioObj.preload = 'auto'; // Forzar precarga
+                jumpscareAudioObj.load(); // Iniciar carga
+                jumpscareAudioObj.volume = 1.0;
+            } else {
+                jumpscareAudioObj = null;
+            }
+
+            init(textureUrl);
+            animate();
+
+            menu.style.display = 'none';
+            crosshair.style.display = 'block';
+        }
+
+        function init(textureUrl) {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x111111);
+            scene.fog = new THREE.Fog(0x111111, 0, 70); // Niebla para ambiente de terror
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.y = 1.6; // Altura de los ojos
+
+            // --- LUCES ---
+            const light = new THREE.HemisphereLight(0xeeeeff, 0x777788, 0.75);
+            light.position.set(0.5, 1, 0.75);
+            scene.add(light);
+            const pointLight = new THREE.PointLight(0xffffff, 1, 100);
+            pointLight.position.set(0, 10, 0);
+            scene.add(pointLight);
+
+            // --- CONTROLES (FPS) ---
+            controls = new PointerLockControls(camera, document.body);
+
+            document.addEventListener('click', () => {
+                if (!isDead) controls.lock();
+                shoot();
+            });
+
+            scene.add(controls.getObject());
+
+            const onKeyDown = function (event) {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = true; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = true; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = true; break;
+                    case 'ShiftLeft': running = true; break;
+                    case 'Space':
+                        if (canJump === true) jumpPressed = true;
+                        event.preventDefault();
+                        break;
+                }
+            };
+
+            const onKeyUp = function (event) {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = false; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = false; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = false; break;
+                    case 'ShiftLeft': running = false; break;
+                    case 'Space':
+                        jumpPressed = false;
+                        break;
+                }
+            };
+
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+
+            // --- SUELO (Estilo Source Engine / Gmod) ---
+            const floorGeometry = new THREE.PlaneGeometry(200, 200, 10, 10);
+
+            // Textura ajedrezada generada por código para no depender de imágenes externas
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#444';
+            context.fillRect(0, 0, 128, 128);
+            context.fillStyle = '#666';
+            context.fillRect(0, 0, 64, 64);
+            context.fillRect(64, 64, 64, 64);
+            const floorTexture = new THREE.CanvasTexture(canvas);
+            floorTexture.wrapS = THREE.RepeatWrapping;
+            floorTexture.wrapT = THREE.RepeatWrapping;
+            floorTexture.repeat.set(50, 50);
+
+            const floorMaterial = new THREE.MeshLambertMaterial({ map: floorTexture });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // --- MUROS ALEATORIOS ---
+            const boxGeo = new THREE.BoxGeometry(5, 5, 5);
+            const boxMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
+            for (let i = 0; i < 30; i++) {
+                const box = new THREE.Mesh(boxGeo, boxMat);
+                box.position.x = Math.random() * 160 - 80;
+                box.position.z = Math.random() * 160 - 80;
+                box.position.y = 2.5;
+                // Evitar que aparezcan encima del jugador
+                if (box.position.distanceTo(new THREE.Vector3(0, 0, 0)) > 10) {
+                    scene.add(box);
+                }
+            }
+
+            // --- ENEMIGO (NEXTBOT) ---
+            const textureLoader = new THREE.TextureLoader();
+            // Cargamos la imagen del usuario, si falla cargamos un color sólido
+            const enemyTexture = textureLoader.load(textureUrl, () => { }, undefined, (err) => {
+                console.error("Error cargando imagen, verifica CORS o el link.");
+            });
+
+            // El enemigo es un plano vertical que siempre mira a la cámara (billboard modificado)
+            const enemyGeo = new THREE.PlaneGeometry(3, 3); // Tamaño del enemigo
+            const enemyMat = new THREE.MeshBasicMaterial({
+                map: enemyTexture,
+                side: THREE.DoubleSide,
+                transparent: true
+            });
+            enemy = new THREE.Mesh(enemyGeo, enemyMat);
+            enemy.position.set(80, 2, 80); // Posición inicial MUY lejos para dar tiempo
+            scene.add(enemy);
+
+            // --- ARMA (Visual) ---
+            createGun();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createGun() {
+            gunGroup = new THREE.Group();
+
+            // Cuerpo del arma
+            const geoBarrel = new THREE.BoxGeometry(0.1, 0.1, 0.4);
+            const matGrey = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const barrel = new THREE.Mesh(geoBarrel, matGrey);
+            barrel.position.set(0, 0, 0);
+
+            // Mango
+            const geoHandle = new THREE.BoxGeometry(0.1, 0.15, 0.1);
+            const handle = new THREE.Mesh(geoHandle, matGrey);
+            handle.position.set(0, -0.1, 0.1);
+            handle.rotation.x = -0.2;
+
+            gunGroup.add(barrel);
+            gunGroup.add(handle);
+
+            // Posicionar arma relativa a la cámara
+            gunGroup.position.set(0.3, -0.2, -0.5);
+            camera.add(gunGroup); // Agregamos el arma a la cámara para que se mueva con ella
+        }
+
+        // Animación simple de disparo
+        let gunRecoil = 0;
+        function shoot() {
+            if (!controls.isLocked || isDead) return;
+            // Efecto visual simple: retroceso
+            gunRecoil = 0.1;
+
+            // Sonido de disparo sintético
+            playGunSound();
+        }
+
+        function playGunSound() {
+            if (!audioContext) return;
+
+            const now = audioContext.currentTime;
+
+            // Crear oscilador para el "bang" inicial
+            const osc = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            // Frecuencia que baja rápidamente para simular explosión
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.1);
+
+            // Volumen que decae rápidamente
+            gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+            osc.type = 'sawtooth';
+            osc.start(now);
+            osc.stop(now + 0.1);
+
+            // Agregar ruido blanco para el "crack"
+            const bufferSize = audioContext.sampleRate * 0.05;
+            const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = audioContext.createBufferSource();
+            const noiseGain = audioContext.createGain();
+            noise.buffer = buffer;
+            noise.connect(noiseGain);
+            noiseGain.connect(audioContext.destination);
+
+            noiseGain.gain.setValueAtTime(0.2, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+
+            noise.start(now);
+        }
+
+        // Protección extra contra interacción con el jumpscare
+        deathScreen.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
+        deathScreen.addEventListener('dragstart', (e) => { e.preventDefault(); return false; });
+        const scareImg = document.getElementById('jumpscare-img');
+        scareImg.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
+        scareImg.addEventListener('dragstart', (e) => { e.preventDefault(); return false; });
+
+        function updateEnemy(delta) {
+            if (!enemy || isDead) return;
+
+            // 1. Que el enemigo mire al jugador (Solo rotación Y para que no se incline raro)
+            enemy.lookAt(camera.position.x, 2, camera.position.z);
+
+            // 2. Moverse hacia el jugador
+            const playerPos = camera.position.clone();
+            const enemyPos = enemy.position.clone();
+
+            // Dirección normalizada
+            const dir = new THREE.Vector3().subVectors(playerPos, enemyPos).normalize();
+
+            // Aplicar velocidad (sin colisiones con muros para hacerlo más "Nextbot" y aterrador, atraviesan paredes a veces)
+            enemy.position.add(dir.multiplyScalar(enemySpeed * delta));
+
+            // Mantener altura flotante
+            enemy.position.y = 2.5 + Math.sin(Date.now() * 0.005) * 0.2;
+
+            // 3. Detectar muerte
+            const distance = playerPos.distanceTo(enemyPos);
+            if (distance < 2.0) {
+                gameOver();
+            }
+        }
+
+        function playScreamSound() {
+            if (!audioContext) return;
+            const now = audioContext.currentTime;
+
+            // Grito agudo y distorsionado
+            const osc1 = audioContext.createOscillator();
+            const gain1 = audioContext.createGain();
+            osc1.connect(gain1);
+            gain1.connect(audioContext.destination);
+
+            osc1.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(600, now);
+            osc1.frequency.linearRampToValueAtTime(1200, now + 0.1);
+            osc1.frequency.exponentialRampToValueAtTime(100, now + 1.5);
+
+            // Modulación para hacerlo más terrorífico
+            const lfo = audioContext.createOscillator();
+            lfo.frequency.value = 30; // Vibrato rápido
+            const lfoGain = audioContext.createGain();
+            lfoGain.gain.value = 300;
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc1.frequency);
+            lfo.start(now);
+            lfo.stop(now + 1.5);
+
+            gain1.gain.setValueAtTime(1.0, now);
+            gain1.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+
+            osc1.start(now);
+            osc1.stop(now + 1.5);
+
+            // Ruido blanco de fondo para impacto
+            const bufferSize = audioContext.sampleRate * 1.5;
+            const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = audioContext.createBufferSource();
+            const noiseGain = audioContext.createGain();
+            noise.buffer = buffer;
+            noise.connect(noiseGain);
+            noiseGain.connect(audioContext.destination);
+            noiseGain.gain.setValueAtTime(0.8, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 1.0);
+            noise.start(now);
+        }
+
+        function gameOver() {
+            isDead = true;
+            controls.unlock();
+
+            // Configurar imagen del jumpscare
+            const scareImg = document.getElementById('jumpscare-img');
+            // Si el usuario puso una URL válida, úsala. Si no, usa la por defecto del input.
+            scareImg.src = imgInput.value || "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/A_Smile.svg/1200px-A_Smile.svg.png";
+
+            deathScreen.style.display = 'flex'; // Usamos flex para centrar
+            musicPlayer.pause();
+
+            // Lógica de sonido Jumpscare
+            if (jumpscareAudioObj) {
+                jumpscareAudioObj.currentTime = 0;
+                jumpscareAudioObj.play().catch(e => {
+                    console.log("Error reproduciendo audio custom precargado:", e);
+                    playScreamSound();
+                });
+            } else {
+                playScreamSound();
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (isDead) return;
+
+            const time = performance.now();
+            const delta = (time - prevTime) / 1000;
+
+            if (controls.isLocked === true) {
+                // Físicas básicas de movimiento con fricción
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+
+                // Gravedad suave (reducida para caída más lenta)
+                velocity.y -= 9.8 * 2.2 * delta; // Gravedad más suave
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                const speed = running ? 150.0 : 80.0; // Velocidad correr vs caminar
+
+                if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+
+                // Sistema de salto con impulso suave
+                controls.getObject().position.y += (velocity.y * delta);
+
+                // Detectar si está en el suelo
+                if (controls.getObject().position.y <= 1.6) {
+                    velocity.y = 0;
+                    controls.getObject().position.y = 1.6;
+                    canJump = true;
+                }
+
+                // Aplicar salto cuando se presiona espacio
+                if (jumpPressed && canJump) {
+                    velocity.y = 10.0; // Impulso inicial del salto (más alto)
+                    canJump = false;
+                }
+            }
+
+            // Animación arma (retroceso)
+            if (gunRecoil > 0) {
+                gunGroup.position.z = -0.5 + gunRecoil;
+                gunRecoil -= delta * 0.5;
+                if (gunRecoil < 0) gunRecoil = 0;
+            } else {
+                gunGroup.position.z = -0.5;
+            }
+
+            updateEnemy(delta);
+
+            prevTime = time;
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+
+</html>
